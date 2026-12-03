@@ -59,6 +59,7 @@
 }
 .aw-btn:focus-visible,
 .aw-icon-btn:focus-visible,
+.aw-email select:focus-visible,
 .aw-table-wrapper:focus-visible {
   outline: 3px solid color-mix(in srgb, var(--_primary) 45%, transparent);
   outline-offset: 2px;
@@ -187,6 +188,19 @@
 }
 
 /* Resumen y mensajes */
+.aw-email {
+  display: grid;
+  gap: 0.35rem;
+}
+.aw-email select {
+  width: 100%;
+  padding: 0.5rem;
+  border: 1px solid var(--_border);
+  border-radius: var(--_radius);
+  background: var(--_bg);
+  color: var(--_text);
+  font: inherit;
+}
 .aw-summary__list {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));

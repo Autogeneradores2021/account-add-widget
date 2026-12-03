@@ -21,7 +21,7 @@
       <h2>2. Auto-render con atributos data-*</h2>
       <div
         class="account-widget"
-        data-email="brayanmedinacardozo@gmail.com"
+        data-email="brayan.medina@gmail.com,brayan.cardozo@hotmail.com"
         data-api-base-url="http://localhost:8081/account-api/public/api"
         data-callback="onNiuSuccess"
         data-error-callback="onNiuError"
@@ -41,7 +41,7 @@
       function initAccountWidget() {
         const widget = AccountWidget.render('#niu-widget', {
           apiBaseUrl: 'http://localhost:8081/account-api/public/api',
-          email: 'brayanmedinacardozo@gmail.com',
+          email: 'brayan.medina@gmail.com,brayan.cardozo@hotmail.com',
           getCsrfToken: async () => '',
           onSuccess: (result) => log('success', result),
           onError: (error) => log('error', { code: error.code, message: error.message }),

@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { Button } from '../../../components/Button'
 import { Spinner } from '../../../components/Spinner'
 import { useAccountStatus } from '../hooks/useAccountStatus'
@@ -6,6 +6,7 @@ import { useAssociateAccounts } from '../hooks/useAssociateAccounts'
 import { useImportFlow } from '../hooks/useImportFlow'
 import { parseNiuCsv } from '../lib/parseNiuCsv'
 import { readFileAsText } from '../lib/readFileAsText'
+import { getEmailChoices } from '../lib/resolveOptions'
 import { validateCsvFile, validateParseResult } from '../lib/validateImport'
 import { AccountWidgetError, toWidgetError } from '../lib/widgetError'
 import type { AssociationResult, WidgetPhase } from '../types'
@@ -27,6 +28,12 @@ export function ImportFlow({ titleId, onClose, onPhaseChange }: ImportFlowProps)
   const [state, dispatch] = useImportFlow()
   const statusMutation = useAccountStatus()
   const associateMutation = useAssociateAccounts()
+  const emailId = useId()
+  const [selection, setSelection] = useState({ source: options.email, email: '' })
+  // La selección pertenece a la configuración del host que la produjo.
+  if (selection.source !== options.email) {
+    setSelection({ source: options.email, email: '' })
+  }
 
   // Sincroniza la fase con el controlador del widget (API imperativa del host).
   useEffect(() => {
@@ -35,9 +42,13 @@ export function ImportFlow({ titleId, onClose, onPhaseChange }: ImportFlowProps)
 
   const { phase, rows, file, error } = state
   const existing = rows.filter((row) => row.existe)
+  const emailChoices = getEmailChoices(options.email)
+  const selectedEmail =
+    emailChoices.length > 0 ? (selection.source === options.email ? selection.email : '') : options.email
   const hasRows = rows.length > 0
   const isBusy = phase === 'checking' || phase === 'submitting'
-  const canContinue = existing.length > 0 && (phase === 'review' || (phase === 'error' && hasRows))
+  const canContinue =
+    Boolean(selectedEmail) && existing.length > 0 && (phase === 'review' || (phase === 'error' && hasRows))
 
   function fail(widgetError: AccountWidgetError) {
     dispatch({ type: 'FAILED', error: widgetError })
@@ -75,15 +86,18 @@ export function ImportFlow({ titleId, onClose, onPhaseChange }: ImportFlowProps)
     const associated = existing.map((row) => row.niu)
     const skipped = rows.filter((row) => !row.existe).map((row) => row.niu)
     dispatch({ type: 'SUBMIT' })
-    associateMutation.mutate(associated, {
-      onSuccess: (response) => {
-        const result: AssociationResult = { email: options.email, associated, skipped, response }
-        dispatch({ type: 'SUBMIT_SUCCESS', result })
-        events.emit('success', result)
-        events.emit('complete', { status: 'success', result })
+    associateMutation.mutate(
+      { email: selectedEmail, nius: associated },
+      {
+        onSuccess: (response) => {
+          const result: AssociationResult = { email: selectedEmail, associated, skipped, response }
+          dispatch({ type: 'SUBMIT_SUCCESS', result })
+          events.emit('success', result)
+          events.emit('complete', { status: 'success', result })
+        },
+        onError: (cause) => fail(toWidgetError(cause)),
       },
-      onError: (cause) => fail(toWidgetError(cause)),
-    })
+    )
   }
 
   return (
@@ -114,8 +128,26 @@ export function ImportFlow({ titleId, onClose, onPhaseChange }: ImportFlowProps)
             {hasRows && file && (
               <>
                 <ImportSummary file={file} rows={rows} />
-                <StatusTable rows={rows} />
+
+                {emailChoices.length > 0 && existing.length > 0 && (
+                  <div className="aw-email">
+                    <label htmlFor={emailId}>{texts.emailLabel}</label>
+                    <select
+                      id={emailId}
+                      value={selectedEmail}
+                      onChange={(event) => setSelection({ source: options.email, email: event.target.value })}
+                      disabled={isBusy}
+                      required
+                    >
+                      <option value="">{texts.emailPlaceholder}</option>
+                      {emailChoices.map((email) => (
+                        <option key={email} value={email}>{email}</option>
+                      ))}
+                    </select>
+                  </div>
+                )}
                 {existing.length === 0 && <p className="aw-note aw-note--warning">{texts.noExisting}</p>}
+                <StatusTable rows={rows} />
               </>
             )}
             {phase === 'submitting' && <Spinner label={texts.submitting} />}
@@ -125,7 +157,14 @@ export function ImportFlow({ titleId, onClose, onPhaseChange }: ImportFlowProps)
 
       <footer className="aw-modal__footer">
         {hasRows && phase !== 'success' && (
-          <Button variant="secondary" onClick={() => dispatch({ type: 'RESET' })} disabled={isBusy}>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              setSelection({ source: options.email, email: '' })
+              dispatch({ type: 'RESET' })
+            }}
+            disabled={isBusy}
+          >
             {texts.reload}
           </Button>
         )}

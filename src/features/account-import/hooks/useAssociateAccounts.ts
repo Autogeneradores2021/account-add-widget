@@ -6,9 +6,9 @@ export function useAssociateAccounts() {
   const { options } = useWidgetContext()
   return useMutation({
     mutationKey: ['account', 'tercero'],
-    mutationFn: (nius: string[]) =>
+    mutationFn: ({ email, nius }: { email: string; nius: string[] }) =>
       associateAccounts(toApiConfig(options), {
-        email: options.email,
+        email,
         nius,
         sendNiuAsNumber: options.sendNiuAsNumber,
       }),

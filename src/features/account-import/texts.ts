@@ -20,6 +20,8 @@ export const DEFAULT_TEXTS = {
   notExists: 'No existe',
   noOwner: 'Sin propietario',
   noExisting: 'Ninguna de las cuentas existe; no hay cuentas para asociar.',
+  emailLabel: 'Correo al que se asociarán las cuentas',
+  emailPlaceholder: 'Selecciona un correo',
   unexpected: 'Ocurrió un error inesperado en el widget.',
 }
 

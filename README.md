@@ -79,7 +79,7 @@ Los callbacks son nombres de funciones globales.
 
 | Opción | Tipo | Defecto | Descripción |
 | --- | --- | --- | --- |
-| `email` | `string` | — (obligatorio) | Email enviado a `account/tercero` |
+| `email` | `string` | — (obligatorio) | Email enviado a `account/tercero`, o la pareja especial descrita abajo |
 | `apiBaseUrl` | `string` | `VITE_ACCOUNT_API_URL` | URL base del API |
 | `csrfToken` | `string` | — | Header `X-CSRF-TOKEN` fijo |
 | `getCsrfToken` | `() => string \| Promise<string>` | — | Prioridad sobre `csrfToken` |
@@ -89,6 +89,18 @@ Los callbacks son nombres de funciones globales.
 | `maxRows` | `number` | `1000` | Máximo de NIU por archivo |
 | `requestTimeoutMs` | `number` | `15000` | Timeout de cada petición |
 | `texts` | `Partial<WidgetTexts>` | — | Personalización de textos |
+
+Como alternativa a un solo correo, `email` acepta exclusivamente
+`brayan.medina@gmail.com,brayan.cardozo@hotmail.com`, en cualquier orden y sin distinguir
+espacios alrededor de cada correo ni mayúsculas/minúsculas. En ese caso, el widget solicita
+seleccionar explícitamente un correo para todas las cuentas antes de continuar. El selector
+aparece después de cargar y validar el CSV, siempre que haya al menos una cuenta existente.
+Para activarlo, pasa la pareja completa en la opción `email` o el atributo `data-email`.
+Otras listas son inválidas. La petición y los eventos de éxito contienen únicamente el correo elegido.
+Si el anfitrión actualiza `email`, se borra la elección anterior.
+
+La página de desarrollo y la demo del bundle están configuradas con esta pareja para mostrar
+el selector. Ejecuta `npm run build` antes de abrir o actualizar la demo del bundle.
 
 ## Eventos
 

@@ -55,6 +55,21 @@ describe('API embebible AccountWidget', () => {
     expect(onError).toHaveBeenCalledWith(expect.objectContaining({ code: 'CONFIG_INVALID' }))
   })
 
+  it.each([
+    'brayan.medina@gmail.com,otro@example.com',
+    'brayan.medina@gmail.com,brayan.medina@gmail.com',
+    'brayan.medina@gmail.com,brayan.cardozo@hotmail.com,otro@example.com',
+    'brayan.medina@gmail.com,',
+  ])('rechaza la lista de correos no admitida %s', (email) => {
+    const element = container()
+    const onError = vi.fn()
+
+    expect(() => render(element, { email, apiBaseUrl: API_BASE_URL, onError })).toThrow(
+      expect.objectContaining({ code: 'CONFIG_INVALID' }),
+    )
+    expect(onError).toHaveBeenCalledWith(expect.objectContaining({ code: 'CONFIG_INVALID' }))
+  })
+
   it('auto-monta elementos .account-widget con atributos data-*', () => {
     const element = container()
     element.className = 'account-widget'

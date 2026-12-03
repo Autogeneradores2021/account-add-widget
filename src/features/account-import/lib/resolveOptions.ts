@@ -19,8 +19,20 @@ const fn = z.optional(
 )
 const positiveInt = z.optional(z.number().check(z.int(), z.positive()))
 
+const SELECTABLE_EMAILS = ['brayan.medina@gmail.com', 'brayan.cardozo@hotmail.com']
+
+export function getEmailChoices(email: string): string[] {
+  const emails = email.split(',').map((value) => value.trim().toLowerCase())
+  return emails.length === SELECTABLE_EMAILS.length && SELECTABLE_EMAILS.every((value) => emails.includes(value))
+    ? emails
+    : []
+}
+
 const optionsSchema = z.object({
-  email: z.email('`email` debe ser un correo válido'),
+  email: z.custom<string>(
+    (value) => typeof value === 'string' && (z.email().safeParse(value).success || getEmailChoices(value).length > 0),
+    { message: '`email` debe ser un correo válido o la pareja de correos admitida' },
+  ),
   apiBaseUrl: z.string().check(z.trim(), z.minLength(1, '`apiBaseUrl` es obligatorio')),
   csrfToken: z.optional(z.string()),
   getCsrfToken: fn,

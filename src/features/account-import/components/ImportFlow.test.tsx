@@ -1,9 +1,13 @@
-import { fireEvent, waitFor } from '@testing-library/react'
+import { act, fireEvent, waitFor } from '@testing-library/react'
 import { delay, http, HttpResponse } from 'msw'
 import { describe, expect, it, vi } from 'vitest'
 import { STATUS_URL, TERCERO_URL } from '../../../test/msw/handlers'
 import { server } from '../../../test/msw/server'
 import { csvFile, renderWidget, TEST_EMAIL } from '../../../test/utils'
+
+const FIRST_EMAIL = 'brayan.medina@gmail.com'
+const SECOND_EMAIL = 'brayan.cardozo@hotmail.com'
+const EMAIL_PAIR = `${FIRST_EMAIL},${SECOND_EMAIL}`
 
 async function openAndUpload(content = '196776920\n314289029\n901506607', options = {}) {
   const utils = renderWidget(options)
@@ -60,6 +64,7 @@ describe('Widget de asociación de cuentas NIU', () => {
     await user.click(await view.findByRole('button', { name: 'Continuar (2)' }))
 
     expect(await view.findByRole('status')).toHaveTextContent(/asociadas correctamente/i)
+    expect(view.queryByRole('combobox')).not.toBeInTheDocument()
     expect(requestBody).toEqual({ email: TEST_EMAIL, niu: [196776920, 901506607] })
     const result = {
       email: TEST_EMAIL,
@@ -70,6 +75,122 @@ describe('Widget de asociación de cuentas NIU', () => {
     expect(onSuccess).toHaveBeenCalledWith(result)
     expect(onComplete).toHaveBeenCalledExactlyOnceWith({ status: 'success', result })
     expect(instance.getState()).toBe('success')
+  })
+
+  it.each([
+    { input: EMAIL_PAIR, chosen: FIRST_EMAIL },
+    { input: ' BRAYAN.CARDOZO@hotmail.com , BRAYAN.MEDINA@gmail.com ', chosen: SECOND_EMAIL },
+  ])('exige seleccionar un correo y lo usa en la asociación y los eventos', async ({ input, chosen }) => {
+    let requestBody: unknown
+    server.use(http.post(TERCERO_URL, async ({ request }) => {
+      requestBody = await request.json()
+      return HttpResponse.json({ asociadas: 2 })
+    }))
+    const onSuccess = vi.fn()
+    const onComplete = vi.fn()
+    const { user, view } = await openAndUpload(undefined, { email: input, onSuccess, onComplete })
+
+    const select = await view.findByRole('combobox', { name: /correo al que se asociarán/i })
+    const continueButton = view.getByRole('button', { name: 'Continuar (2)' })
+    expect(select).toHaveValue('')
+    expect(continueButton).toBeDisabled()
+    expect(view.getByRole('option', { name: FIRST_EMAIL })).toBeInTheDocument()
+    expect(view.getByRole('option', { name: SECOND_EMAIL })).toBeInTheDocument()
+
+    await user.selectOptions(select, chosen)
+    await user.click(continueButton)
+
+    expect(await view.findByRole('status')).toHaveTextContent(/asociadas correctamente/i)
+    expect(requestBody).toEqual({ email: chosen, niu: [196776920, 901506607] })
+    expect(onSuccess).toHaveBeenCalledWith(expect.objectContaining({ email: chosen }))
+    expect(onComplete).toHaveBeenCalledWith(expect.objectContaining({
+      status: 'success',
+      result: expect.objectContaining({ email: chosen }),
+    }))
+  })
+
+  it('borra la elección al actualizar el correo y al cargar otro archivo', async () => {
+    const { user, view, instance } = await openAndUpload(undefined, { email: EMAIL_PAIR })
+    const select = await view.findByRole('combobox', { name: /correo al que se asociarán/i })
+    await user.selectOptions(select, FIRST_EMAIL)
+
+    act(() => instance.update({ email: `${SECOND_EMAIL}, ${FIRST_EMAIL}` }))
+    expect(view.getByRole('combobox')).toHaveValue('')
+    expect(view.getByRole('button', { name: 'Continuar (2)' })).toBeDisabled()
+
+    await user.selectOptions(view.getByRole('combobox'), SECOND_EMAIL)
+    act(() => instance.update({ email: FIRST_EMAIL }))
+    expect(view.queryByRole('combobox')).not.toBeInTheDocument()
+    act(() => instance.update({ email: EMAIL_PAIR }))
+    expect(view.getByRole('combobox')).toHaveValue('')
+    await user.selectOptions(view.getByRole('combobox'), SECOND_EMAIL)
+    await user.click(view.getByRole('button', { name: 'Cargar otro archivo' }))
+    await user.upload(view.getByLabelText(/arrastra aquí tu archivo csv/i), csvFile('196776920'))
+    expect(await view.findByRole('combobox')).toHaveValue('')
+    expect(view.getByRole('button', { name: 'Continuar (2)' })).toBeDisabled()
+  })
+
+  it('permite acceder al selector con teclado y reinicia la elección al cerrar', async () => {
+    const { user, view } = await openAndUpload(undefined, { email: EMAIL_PAIR })
+    const select = await view.findByRole('combobox')
+    await user.click(view.getByRole('region', { name: /resultado de la validación/i }))
+    await user.tab()
+    expect(select).toHaveFocus()
+    await user.selectOptions(select, FIRST_EMAIL)
+    await user.click(view.getByRole('button', { name: 'Cancelar' }))
+    await user.click(view.getByRole('button', { name: 'Asociar cuentas NIU' }))
+    await user.upload(view.getByLabelText(/arrastra aquí tu archivo csv/i), csvFile('196776920'))
+
+    expect(await view.findByRole('combobox')).toHaveValue('')
+    expect(view.getByRole('button', { name: 'Continuar (2)' })).toBeDisabled()
+  })
+
+  it('permite cambiar el correo elegido y reintentar tras un error de asociación', async () => {
+    let requestBody: unknown
+    server.use(
+      http.post(TERCERO_URL, () => HttpResponse.json({}, { status: 500 }), { once: true }),
+      http.post(TERCERO_URL, async ({ request }) => {
+        requestBody = await request.json()
+        return HttpResponse.json({ ok: true })
+      }),
+    )
+    const { user, view } = await openAndUpload(undefined, { email: EMAIL_PAIR })
+    await user.selectOptions(await view.findByRole('combobox'), FIRST_EMAIL)
+    await user.click(view.getByRole('button', { name: 'Continuar (2)' }))
+    expect(await view.findByRole('alert')).toHaveTextContent(/HTTP 500/)
+
+    await user.selectOptions(view.getByRole('combobox'), SECOND_EMAIL)
+    await user.click(view.getByRole('button', { name: 'Continuar (2)' }))
+    expect(await view.findByRole('status')).toHaveTextContent(/asociadas correctamente/i)
+    expect(requestBody).toEqual({ email: SECOND_EMAIL, niu: [196776920, 901506607] })
+  })
+
+  it('conserva el correo enviado en el resultado si el host lo actualiza durante la petición', async () => {
+    let releaseResponse!: () => void
+    const pending = new Promise<void>((resolve) => { releaseResponse = resolve })
+    let requestBody: unknown
+    server.use(http.post(TERCERO_URL, async ({ request }) => {
+      requestBody = await request.json()
+      await pending
+      return HttpResponse.json({ ok: true })
+    }))
+    const onSuccess = vi.fn()
+    const onComplete = vi.fn()
+    const { user, view, instance } = await openAndUpload(undefined, { email: EMAIL_PAIR, onSuccess, onComplete })
+
+    await user.selectOptions(await view.findByRole('combobox'), FIRST_EMAIL)
+    await user.click(view.getByRole('button', { name: 'Continuar (2)' }))
+    await waitFor(() => expect(requestBody).toEqual({ email: FIRST_EMAIL, niu: [196776920, 901506607] }))
+    expect(view.getByRole('combobox')).toBeDisabled()
+    act(() => instance.update({ email: SECOND_EMAIL }))
+    releaseResponse()
+
+    expect(await view.findByText(/las cuentas fueron asociadas correctamente/i)).toBeInTheDocument()
+    expect(onSuccess).toHaveBeenCalledWith(expect.objectContaining({ email: FIRST_EMAIL }))
+    expect(onComplete).toHaveBeenCalledWith(expect.objectContaining({
+      status: 'success',
+      result: expect.objectContaining({ email: FIRST_EMAIL }),
+    }))
   })
 
   it('permite cargar el archivo arrastrándolo a la zona de carga', async () => {
