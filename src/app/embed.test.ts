@@ -56,11 +56,11 @@ describe('API embebible AccountWidget', () => {
   })
 
   it.each([
-    'brayan.medina@gmail.com,otro@example.com',
-    'brayan.medina@gmail.com,brayan.medina@gmail.com',
-    'brayan.medina@gmail.com,brayan.cardozo@hotmail.com,otro@example.com',
-    'brayan.medina@gmail.com,',
-  ])('rechaza la lista de correos no admitida %s', (email) => {
+    'uno@example.com,UNO@example.com',
+    'uno@example.com,',
+    'uno@example.com,no-es-email',
+    'uno@example.com,,dos@example.com',
+  ])('rechaza la lista de correos inválida %s', (email) => {
     const element = container()
     const onError = vi.fn()
 
@@ -70,10 +70,13 @@ describe('API embebible AccountWidget', () => {
     expect(onError).toHaveBeenCalledWith(expect.objectContaining({ code: 'CONFIG_INVALID' }))
   })
 
-  it('auto-monta elementos .account-widget con atributos data-*', () => {
+  it.each([
+    'primero@example.com,segundo@example.com',
+    'uno@example.com, dos@example.com, tres@example.com',
+  ])('auto-monta elementos .account-widget con la lista %s en data-email', (email) => {
     const element = container()
     element.className = 'account-widget'
-    element.dataset.email = 'a@b.co'
+    element.dataset.email = email
     element.dataset.apiBaseUrl = API_BASE_URL
 
     let instances: AccountWidgetInstance[] = []

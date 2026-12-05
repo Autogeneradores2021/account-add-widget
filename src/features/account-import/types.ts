@@ -55,7 +55,7 @@ export type AccountWidgetCallbacks = {
 }
 
 export interface AccountWidgetOptions extends AccountWidgetCallbacks {
-  /** Email del tercero o pareja de correos admitida, separados por coma. */
+  /** Email del tercero o lista de correos válidos y distintos separados por comas. */
   email: string
   /** URL base del API. Por defecto `VITE_ACCOUNT_API_URL`. */
   apiBaseUrl?: string

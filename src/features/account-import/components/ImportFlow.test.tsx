@@ -109,6 +109,31 @@ describe('Widget de asociación de cuentas NIU', () => {
     }))
   })
 
+  it('permite elegir cualquier correo de una lista de más de dos y lo envía al asociar', async () => {
+    let requestBody: unknown
+    server.use(http.post(TERCERO_URL, async ({ request }) => {
+      requestBody = await request.json()
+      return HttpResponse.json({ ok: true })
+    }))
+    const onSuccess = vi.fn()
+    const { user, view } = await openAndUpload(undefined, {
+      email: ' UNO@example.com, dos@example.com, TRES@example.com ',
+      onSuccess,
+    })
+
+    const select = await view.findByRole('combobox', { name: /correo al que se asociarán/i })
+    expect(view.getByRole('option', { name: 'uno@example.com' })).toBeInTheDocument()
+    expect(view.getByRole('option', { name: 'dos@example.com' })).toBeInTheDocument()
+    expect(view.getByRole('option', { name: 'tres@example.com' })).toBeInTheDocument()
+    expect(view.getByRole('button', { name: 'Continuar (2)' })).toBeDisabled()
+
+    await user.selectOptions(select, 'tres@example.com')
+    await user.click(view.getByRole('button', { name: 'Continuar (2)' }))
+    expect(await view.findByRole('status')).toHaveTextContent(/asociadas correctamente/i)
+    expect(requestBody).toEqual({ email: 'tres@example.com', niu: [196776920, 901506607] })
+    expect(onSuccess).toHaveBeenCalledWith(expect.objectContaining({ email: 'tres@example.com' }))
+  })
+
   it('borra la elección al actualizar el correo y al cargar otro archivo', async () => {
     const { user, view, instance } = await openAndUpload(undefined, { email: EMAIL_PAIR })
     const select = await view.findByRole('combobox', { name: /correo al que se asociarán/i })
